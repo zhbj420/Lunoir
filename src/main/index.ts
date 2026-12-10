@@ -4512,6 +4512,17 @@ function focusMainWindow(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
+  // Keep the lock on the default profile, then switch paths before the first session.
+  // The portable launcher passes its own directory because the app runs from TEMP.
+  const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
+  if (app.isPackaged && portableDir) {
+    const data = join(portableDir, 'data')
+    if (statSync(data, { throwIfNoEntry: false })?.isDirectory()) {
+      app.setPath('userData', data)
+      app.setPath('sessionData', data)
+    }
+  }
+
   app.on('second-instance', (_e, argv) => {
     const file = targetFromArgv(argv)
     if (file) openMedia(file)
