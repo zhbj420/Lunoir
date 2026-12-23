@@ -175,6 +175,9 @@ export const ko: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     '고정: 창 아래쪽에 전체 너비로 표시됩니다. 창 모드에서는 영상이 자리를 내주므로 화면을 가리지 않고, 숨겨지지도 않습니다.',
 
+  'set.oscBlur.label': '재생 컨트롤 배경 흐림',
+  'set.oscBlur.desc': '끄면 컨트롤 뒤의 영상이 더 선명하게 보입니다.',
+
   'set.oscDelay.label': '자동 숨김 지연',
   'set.oscDelay.desc1':
     '포인터가 멈춘 후 화면 컨트롤이 계속 표시되는 시간.',

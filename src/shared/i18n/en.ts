@@ -198,6 +198,9 @@ export const en = {
   'set.oscStyle.desc2':
     'Docked: full width at the bottom of the window. Windowed, the video makes room for it — so it never covers the picture, and never hides.',
 
+  'set.oscBlur.label': 'Playback controls background blur',
+  'set.oscBlur.desc': 'Turn off to see the picture more clearly through the controls.',
+
   'set.oscDelay.label': 'Auto-hide delay',
   'set.oscDelay.desc1':
     'How long the on-screen controls remain visible after the pointer stops moving.',

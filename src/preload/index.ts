@@ -36,6 +36,7 @@ export interface Settings {
   passthroughCodecs: string // which formats to passthrough (comma list: ac3,eac3,truehd,dts,dts-hd)
   oscHideDelay: number // seconds the OSC stays before auto-hiding
   oscStyle: OscStyle // floating pill over the picture, or a bar docked at the bottom edge
+  oscBlur: boolean
   seekPreview: boolean // hover the seek bar for a frame thumbnail (local files)
   frostStrength: number // 0..100 → acrylic panel scrim alpha (lower = more see-through)
   subHdrPeak: number // peak nits for subtitles over HDR video (mpv sub-hdr-peak)

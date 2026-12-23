@@ -173,6 +173,9 @@ export const pt: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     'Fixa: a toda a largura, no fundo da janela. Em modo de janela o vídeo abre espaço para ela, por isso nunca tapa a imagem nem se oculta.',
 
+  'set.oscBlur.label': 'Desfoque do fundo dos controlos',
+  'set.oscBlur.desc': 'Desative para ver melhor a imagem por trás dos controlos.',
+
   'set.oscDelay.label': 'Atraso de ocultação automática',
   'set.oscDelay.desc1':
     'Durante quanto tempo os controlos no ecrã permanecem visíveis após o ponteiro parar.',

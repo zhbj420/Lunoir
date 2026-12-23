@@ -21,4 +21,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 // React never mounted — which is exactly how the OSC came up as a bare frosted pane
 // with its strip reserved and nothing in it. Main waits for this ping and reloads the
 // window if it never arrives; getting here means the whole import chain executed.
-window.mmp?.rendererReady?.()
+// The OSC reports from an effect so it can receive a playback snapshot on mount.
+if (new URLSearchParams(location.search).get('win') !== 'osc') window.mmp?.rendererReady?.()

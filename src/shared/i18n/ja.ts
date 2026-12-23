@@ -175,6 +175,9 @@ export const ja: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     'ドッキング：ウィンドウ下端に全幅で表示します。ウィンドウ表示では映像側が場所を空けるため、映像を隠すことも、自動的に消えることもありません。',
 
+  'set.oscBlur.label': 'コントロールの背景をぼかす',
+  'set.oscBlur.desc': 'オフにすると、コントロール越しに映像がより鮮明に見えます。',
+
   'set.oscDelay.label': '自動的に隠すまでの時間',
   'set.oscDelay.desc1':
     'ポインターが止まってから、画面上のコントロールが表示され続ける時間。',

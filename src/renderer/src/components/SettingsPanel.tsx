@@ -40,6 +40,7 @@ interface Settings {
   passthroughCodecs: string
   oscHideDelay: number
   oscStyle: 'floating' | 'docked'
+  oscBlur: boolean
   seekPreview: boolean
   frostStrength: number
   subHdrPeak: number
@@ -570,6 +571,9 @@ export default function SettingsPanel({ open, onClose }: { open: boolean; onClos
                 </svg>
               </button>
             </div>
+          </Row>
+          <Row label={t('set.oscBlur.label')} desc={t('set.oscBlur.desc')}>
+            <Toggle on={s.oscBlur} onChange={v => set('oscBlur', v)} />
           </Row>
 
           </>)}

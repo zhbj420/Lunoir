@@ -752,6 +752,10 @@ body.fullscreen .titlebar {
   background: var(--panel);
 }
 
+.osc-win.clear .osc:not(.docked) {
+  border-radius: 8px;
+}
+
 .osc-row {
   display: flex;
   align-items: center;

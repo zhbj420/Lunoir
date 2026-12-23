@@ -173,6 +173,9 @@ export const fr: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     'Ancré : sur toute la largeur, en bas de la fenêtre. En mode fenêtré, la vidéo lui laisse la place — elle ne masque donc jamais l\'image et ne disparaît pas.',
 
+  'set.oscBlur.label': 'Flou de l’arrière-plan des commandes',
+  'set.oscBlur.desc': 'Désactivez cette option pour mieux voir l’image derrière les commandes.',
+
   'set.oscDelay.label': 'Délai de masquage automatique',
   'set.oscDelay.desc1':
     'Durée d’affichage des commandes à l’écran après l’arrêt du pointeur.',
