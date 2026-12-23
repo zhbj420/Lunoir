@@ -162,6 +162,9 @@ export const zhCN: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     '停靠：贴在窗口底部、左右通栏。窗口模式下视频会主动让位——永不遮挡画面，也不会隐藏。',
 
+  'set.oscBlur.label': '控制栏背景模糊',
+  'set.oscBlur.desc': '关闭后，控制栏后方的画面更清晰。',
+
   'set.oscDelay.label': '控制器自动隐藏时间',
   'set.oscDelay.desc1': '鼠标停止移动后，控制器保持显示的时间。',
   'set.oscDelay.desc2': '默认为 5 秒。',

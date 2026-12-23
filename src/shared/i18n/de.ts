@@ -173,6 +173,9 @@ export const de: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     'Angedockt: über die volle Breite am unteren Fensterrand. Im Fenstermodus macht das Video Platz dafür — es verdeckt das Bild also nie und blendet sich nicht aus.',
 
+  'set.oscBlur.label': 'Hintergrundunschärfe der Wiedergabesteuerung',
+  'set.oscBlur.desc': 'Deaktivieren, damit das Bild hinter der Steuerleiste klarer zu sehen ist.',
+
   'set.oscDelay.label': 'Verzögerung fürs Ausblenden',
   'set.oscDelay.desc1':
     'Wie lange die Bildschirmsteuerung sichtbar bleibt, nachdem der Zeiger stoppt.',

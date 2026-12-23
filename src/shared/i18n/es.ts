@@ -173,6 +173,9 @@ export const es: Partial<Record<Key, string>> = {
   'set.oscStyle.desc2':
     'Acoplada: a todo lo ancho, en la parte inferior de la ventana. En modo ventana el vídeo le deja sitio, así que nunca tapa la imagen ni se oculta.',
 
+  'set.oscBlur.label': 'Desenfoque del fondo de los controles',
+  'set.oscBlur.desc': 'Desactívalo para ver mejor la imagen detrás de los controles.',
+
   'set.oscDelay.label': 'Retardo de ocultación automática',
   'set.oscDelay.desc1':
     'Cuánto permanecen visibles los controles en pantalla tras detenerse el puntero.',

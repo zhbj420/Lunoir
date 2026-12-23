@@ -78,6 +78,7 @@ app.commandLine.appendSwitch('disable-lcd-text')
 // see whether the OS frosted-glass material looks good over the video.
 let win: BrowserWindow | null = null
 let oscWin: BrowserWindow | null = null
+let clearControls = false
 let mpv: MpvController | null = null
 let thumbs: ThumbnailService | null = null
 let preFsBounds: Electron.Rectangle | null = null
@@ -192,6 +193,8 @@ let hideTimer: NodeJS.Timeout | null = null
 let oscAnim: NodeJS.Timeout | null = null
 let oscShown = false
 let oscHovered = false // pointer is over the OSC window → don't auto-hide
+// A replacement OSC needs the latest properties even if playback is paused.
+const oscProperties = new Map<string, unknown>()
 let hasMedia = false
 let menuOpen = false // context menu is open → hide the OSC so it's not covered by it
 // briefly ignore movement-triggered reveals after a fullscreen toggle — the
@@ -1047,6 +1050,9 @@ function goHome(): void {
   // ever cleared it — there was no way back to Home with a file loaded. Leaving it set
   // makes every mouse move on the Home screen pop the OSC back up.
   hasMedia = false
+  for (const name of oscProperties.keys()) {
+    if (name !== 'volume' && name !== 'mute') oscProperties.delete(name)
+  }
   updateVideoMargin() // nothing playing → give the docked bar's reserved strip back
   if (hideTimer) {
     clearTimeout(hideTimer)
@@ -1699,8 +1705,12 @@ function toggleMerge(): void {
 
 /** Tell the OSC the current trim edit (clip being trimmed + in/out) so it shows or
  *  hides the blue handles. clip = −1 → not trimming. */
+function trimPayload() {
+  return { clip: trimClip, in: curIn, out: curOut < 0 ? curDur : curOut }
+}
+
 function broadcastTrim(): void {
-  broadcast('timeline:trim', { clip: trimClip, in: curIn, out: curOut < 0 ? curDur : curOut })
+  broadcast('timeline:trim', trimPayload())
 }
 
 /** Persist the isolated clip's range into `trims` (keyed by path), or clear it if the
@@ -1904,6 +1914,7 @@ interface VideoInfo {
   }>
 }
 let lastVideoInfo: VideoInfo | null = null
+let lastHdr = ''
 let miProc: ChildProcess | null = null // in-flight MediaInfo process
 let probeTarget = '' // path of the file currently being probed (guards stale results)
 // Latest track-list / selected audio id / probe results — the OSC's audio badge
@@ -2096,6 +2107,7 @@ function runProbe(file: string): void {
     } catch { /* leave empty */ }
     lastProbe = streams
     lastVideoInfo = Object.keys(video).length > 0 ? video : null
+    lastHdr = hdr
     broadcast('media:probe', { path: file, streams })
     broadcast('video:hdr', hdr) // Dolby Vision / HDR10+ / HDR10 / '' for the OSC badge
     if (lastVideoInfo) broadcast('video:info', lastVideoInfo)
@@ -2104,7 +2116,7 @@ function runProbe(file: string): void {
 }
 
 /** Resolve the active audio track's MediaInfo fields and push them to the OSC. */
-function broadcastActiveAudio(): void {
+function activeAudioPayload() {
   const t = lastTracks.find(x => x.type === 'audio' && x.id === lastAid)
   const ffi = t && typeof t['ff-index'] === 'number' ? (t['ff-index'] as number) : -1
   const ff = ffi >= 0 ? lastProbe[ffi] : undefined
@@ -2113,11 +2125,15 @@ function broadcastActiveAudio(): void {
   // its "5.1" when you switch tracks.
   const chRaw = t?.['demux-channel-count']
   const channels = typeof chRaw === 'number' ? chRaw : 0
-  broadcast('audio:active', {
+  return {
     commercial: ff?.commercial ?? '',
     features: ff?.features ?? '',
     channels
-  })
+  }
+}
+
+function broadcastActiveAudio(): void {
+  broadcast('audio:active', activeAudioPayload())
 }
 
 function loadRenderer(w: BrowserWindow, query = ''): void {
@@ -2294,6 +2310,8 @@ function reassertBackdrop(w: BrowserWindow | null): void {
 
 function setWinOpacity(w: BrowserWindow | null, v: number): void {
   if (!w || w.isDestroyed()) return
+  // A transparent OSC gets its alpha from CSS. Keep native opacity out of its way.
+  if (clearControls && w === oscWin) return
   w.setOpacity(v)
   if (v < 1) {
     wentLayered.set(w, true) // now layered → its backdrop is gone
@@ -2313,11 +2331,22 @@ function setWinOpacity(w: BrowserWindow | null, v: number): void {
 function animateOsc(reveal: boolean): void {
   if (!reveal) thumbs?.hide()
   if (!win || !oscWin || win.isDestroyed() || oscWin.isDestroyed()) return
+  if (reveal && !rendererUp.has(oscWin)) return
   if (oscAnim) {
     clearInterval(oscAnim)
     oscAnim = null
   }
   const rest = oscRestBounds()
+  if (clearControls) {
+    oscShown = reveal
+    if (reveal) {
+      oscWin.setBounds(rest)
+      oscWin.showInactive()
+    } else {
+      oscWin.hide()
+    }
+    return
+  }
   // The floating pill rises into place from below. The docked bar can't: `rest.y` already
   // sits flush with the window's bottom edge, so lifting from `rest.y + 22` starts it
   // 22px off-screen — clipped by the screen edge, it appears to GROW to full height
@@ -2375,7 +2404,7 @@ function oscSetup(): void {
     // while nobody can see it. Every later reveal then finds an already-shown window and
     // is a pure fade. Without this the first reveal — which happens in front of the user,
     // when media loads — carried a visible zoom, glaring on a full-width bar.
-    if (!oscWin.isVisible()) {
+    if (!clearControls && !oscWin.isVisible()) {
       setWinOpacity(oscWin, 0)
       oscWin.setIgnoreMouseEvents(true)
       oscWin.showInactive()
@@ -2384,7 +2413,6 @@ function oscSetup(): void {
   }
   layoutOsc()
   pushOscGrips(true) // the view just (re)mounted, so send it even if unchanged
-  revealUi()
 }
 
 /** Keep the OSC glued to the window when it moves/resizes. */
@@ -2812,6 +2840,12 @@ function syncFsTopmost(): void {
   // the mini player stays on top even when the app is in the background — that IS the
   // point of it; fullscreen only claims topmost while we're the active app.
   win.setAlwaysOnTop(isMini() || (Boolean(preFsBounds) && appActive), 'screen-saver')
+}
+
+// Inactive windows need a heavier scrim, and fullscreen follows app focus.
+function updateFocus(): void {
+  broadcast('app:focus', BrowserWindow.getAllWindows().some(w => w.isFocused()))
+  syncFsTopmost()
 }
 
 /**
@@ -3354,38 +3388,7 @@ function createWindows(): void {
   // everywhere else the renderer's custom context menu (menu:open) owns the click.
   attachNativeEditMenu(win)
 
-  oscWin = new BrowserWindow({
-    width: 620,
-    height: OSC_H,
-    frame: false,
-    transparent: false,
-    backgroundMaterial: 'acrylic',
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    skipTaskbar: true,
-    // focusable: true is REQUIRED — Win11 refuses to render the acrylic backdrop
-    // on a window that can never activate (a non-focusable OSC shows a flat solid
-    // grey, no frost). The downside it used to guard against — clicking a button in
-    // fullscreen activates the OSC, drops the main window's foreground state and
-    // pops the taskbar — is instead handled by bouncing focus back to the main
-    // window whenever the OSC takes it (the OSC has no text inputs to keep focus).
-    focusable: true,
-    hasShadow: false,
-    roundedCorners: true,
-    parent: win,
-    show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
-  })
-  loadRendererWithSetup(oscWin, 'win=osc', oscSetup)
-
-  // NOTE: we deliberately do NOT bounce focus back to the main window when the OSC
-  // is clicked. Win11 renders an *inactive* window's acrylic as a flat fallback
-  // colour, so stealing focus straight back left the OSC unfrosted after every
-  // button press. The taskbar problem that bounce originally guarded against is
-  // now handled by borderless fullscreen + always-on-top (see toggleFullscreen).
-
+  createOscWindow()
   menuWin = makeMenuWindow()
   rightPanelWin = makePanelWindow('playlist')
   leftPanelWin = makePanelWindow('settings')
@@ -3409,17 +3412,7 @@ function createWindows(): void {
     layoutLibrary()
   })
 
-  // broadcast app active/inactive so the renderer can compensate the acrylic
-  // (Win11 lightens acrylic on inactive windows), and release/re-assert the
-  // fullscreen topmost grip so alt-tabbing away doesn't leave us covering apps
-  const updateFocus = (): void => {
-    broadcast(
-      'app:focus',
-      BrowserWindow.getAllWindows().some(w => !w.isDestroyed() && w.isFocused())
-    )
-    syncFsTopmost()
-  }
-  for (const w of [win, oscWin, rightPanelWin, leftPanelWin, menuWin, libraryWin]) {
+  for (const w of [win, rightPanelWin, leftPanelWin, menuWin, libraryWin]) {
     if (!w) continue
     w.on('focus', updateFocus)
     w.on('blur', () => setTimeout(updateFocus, 30))
@@ -3465,9 +3458,46 @@ function createWindows(): void {
     mpv?.quit()
     win = null
   })
-  oscWin.on('closed', () => {
-    oscWin = null
+}
+
+function createOscWindow(): void {
+  if (!win || win.isDestroyed()) return
+  if (oscAnim) clearInterval(oscAnim)
+  oscAnim = null
+  oscShown = false
+  oscHovered = false
+  thumbs?.hide()
+  oscWin?.destroy()
+
+  // Per-pixel transparency is set at creation. Only the controls window needs replacing.
+  clearControls = !getSettings().oscBlur
+  const w = new BrowserWindow({
+    width: 620,
+    height: OSC_H,
+    frame: false,
+    transparent: clearControls,
+    backgroundMaterial: clearControls ? 'none' : 'acrylic',
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    // Keep the OSC focusable so Win11 can draw its acrylic. Borderless fullscreen
+    // keeps the taskbar behind the player when the OSC takes focus.
+    focusable: true,
+    hasShadow: false,
+    roundedCorners: true,
+    parent: win,
+    show: false,
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
+  oscWin = w
+  w.on('focus', updateFocus)
+  w.on('blur', () => setTimeout(updateFocus, 30))
+  w.on('closed', () => {
+    if (oscWin === w) oscWin = null
+  })
+  loadRendererWithSetup(w, clearControls ? 'win=osc&clear=1' : 'win=osc', oscSetup)
 }
 
 // fontconfig accepts a comma-separated family list and takes the first one that's
@@ -3686,6 +3716,7 @@ function startMpv(): void {
 
   mpv = new MpvController(mpvPath)
   mpv.on('property', (name: string, data: unknown) => {
+    oscProperties.set(name, data)
     if (name === 'path' || name === 'filename' || name === 'media-title') {
       // flip only — the docked bar's reserved strip is gated on hasMedia, so the
       // transition (not every title update) is what has to re-run the margin
@@ -3698,6 +3729,7 @@ function startMpv(): void {
     // a new file loaded → drop stale probe + HDR badge, re-probe its tracks
     if (name === 'path' && typeof data === 'string') {
       lastProbe = {}
+      lastHdr = ''
       broadcast('video:hdr', '') // clear until MediaInfo re-resolves (gamma fallback covers HDR meanwhile)
       resumePath = positionKey(data) // track this file's position for resume
       resumePos = 0
@@ -3917,6 +3949,7 @@ function registerIpc(): void {
           try {
             const f = await mpv?.command(['get_property', 'estimated-frame-number'])
             if (typeof f === 'number' && f >= 0) {
+              oscProperties.set('estimated-frame-number', Math.round(f))
               broadcast('mpv:property', { name: 'estimated-frame-number', data: Math.round(f) })
             }
           } catch {
@@ -3972,7 +4005,26 @@ function registerIpc(): void {
   // never sends this, and gets reloaded.
   ipcMain.on('ui:renderer-ready', e => {
     const w = BrowserWindow.fromWebContents(e.sender)
-    if (w) rendererUp.add(w)
+    if (!w || rendererUp.has(w)) return
+    rendererUp.add(w)
+    if (w !== oscWin) return
+
+    // Apply path first because the renderer uses it to reset per-file state.
+    if (hasMedia) e.sender.send('mpv:property', { name: 'path', data: oscProperties.get('path') })
+    for (const [name, data] of oscProperties) {
+      if (name === 'volume' || name === 'mute' || (hasMedia && name !== 'path')) {
+        e.sender.send('mpv:property', { name, data })
+      }
+    }
+    e.sender.send('playlist:changed', playlistPayload())
+    e.sender.send('timeline:trim', trimPayload())
+    if (hasMedia) {
+      e.sender.send('audio:active', activeAudioPayload())
+      e.sender.send('video:hdr', lastHdr)
+    }
+    pushOscGrips(true)
+    updateFocus()
+    revealUi()
   })
 
   // Context menu, in its own acrylic window. The renderer measures its own content
@@ -4040,7 +4092,8 @@ function registerIpc(): void {
   })
   ipcMain.on('menu:close', () => hideMenu())
 
-  ipcMain.on('ui:osc-hover', (_e, hovering: boolean) => {
+  ipcMain.on('ui:osc-hover', (e, hovering: boolean) => {
+    if (e.sender !== oscWin?.webContents) return
     oscHovered = Boolean(hovering)
     if (oscHovered) {
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = null } // stay up while hovered
@@ -4292,6 +4345,7 @@ function registerIpc(): void {
   })
   ipcMain.on('settings:set', (_e, key: keyof Settings, value: unknown) => {
     setSetting(key, value as never)
+    if (key === 'oscBlur' && clearControls === value) createOscWindow()
     // rebuild the native menu in the new language (its labels are resolved once at
     // build time, unlike toasts/dialogs which translate at call time)
     if (key === 'uiLanguage') buildMenu()

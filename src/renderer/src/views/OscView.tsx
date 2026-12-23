@@ -12,9 +12,8 @@ const NEXT_FORMAT: Record<TimeFormat, TimeFormat> = {
   frame: 'time'
 }
 
-// Runs inside the Win11 acrylic window. The window itself provides the frosted
-// background; the panel fills it and stays transparent so the acrylic shows.
-export default function OscView() {
+// The OSC has its own window, with either an acrylic backdrop or a translucent tint.
+export default function OscView({ clear }: { clear: boolean }) {
   const p = usePlayer()
   // the readout format is persisted, so it survives a restart
   const [timeFormat, setTimeFormat] = useState<TimeFormat>('time')
@@ -56,10 +55,11 @@ export default function OscView() {
     prev: () => window.mmp.playPrev(),
     onActivity: p.reveal
   })
+  useEffect(() => window.mmp.rendererReady(), [])
 
   return (
     <div
-      className={`osc-win ${docked ? 'docked' : ''} ${p.showUi ? 'ui-visible' : 'ui-hidden'}`}
+      className={`osc-win ${docked ? 'docked' : ''} ${clear ? 'clear' : ''} ${p.showUi ? 'ui-visible' : 'ui-hidden'}`}
       // Only keep the OSC alive on move while it's actually shown. When hidden
       // it still sits at the bottom and receives events, so revealing on move
       // here would pop it when the pointer merely passes over on its way into
