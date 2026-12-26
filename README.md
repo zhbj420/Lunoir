@@ -20,6 +20,12 @@ care about frame accuracy and colour fidelity. Electron + React wrapping an
 **[→ Get the latest release](https://github.com/zhbj420/Lunoir/releases/latest)** — grab
 `Lunoir-<version>-setup.exe` (installer) or `-portable.exe` (no install needed). Windows 10 / 11.
 
+For a portable profile, close any running Lunoir, create a writable `data` folder
+next to the portable `.exe`, then launch it. Lunoir saves settings, playback history,
+playlist progress and track selections there. To move the profile, close the player
+and copy the `.exe` and `data` together. Saved paths to media and external tracks
+still need to point to the files. Without `data`, Lunoir uses its usual profile.
+
 > The build is unsigned, so Windows SmartScreen may warn on first run — click
 > **More info → Run anyway**.
 
